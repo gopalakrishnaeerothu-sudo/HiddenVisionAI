@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HiddenVision AI</string>
+    <string name="closed_box_warning">An ordinary smartphone camera cannot image objects through an opaque closed box.</string>
+    <string name="dice_unknown_value">Unable to determine dice value.</string>
+</resources>

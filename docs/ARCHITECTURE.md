@@ -1,35 +1,42 @@
-# System architecture
+# System Architecture — HiddenVision AI
 
-## Product goal
-HiddenVision AI is an Android companion for a separately engineered imaging system. The intended experiment is to reconstruct dice inside a closed, opaque container and display each die and its upward-facing number when captured evidence supports that conclusion.
+## Overview
+HiddenVision AI is structured as a clean MVVM Android application with strict separation between **visible-light computer vision** (implemented and active on-device) and **future external penetrating-sensor interfaces** (CT / terahertz research hardware, isolated and unbacked on ordinary smartphones).
 
-## Critical physical constraint
-A phone camera, microphone, accelerometer, gyroscope, or ordinary machine-learning model cannot directly observe the interior of an opaque container. Software cannot recover information that the sensor never captured. The Android app is the controller, transport client, and visualization layer; it is not the penetrating sensor.
+## Critical Physical Constraint
+A phone camera, flash, microphone, IMU, or ML model cannot directly observe the interior of an opaque closed container. Software cannot recover photons or depth that the sensor never captured. Every pipeline enforces explicit `CapabilityState` outputs and returns `UNSUPPORTED_SCANNING_METHOD` for closed-box research logs.
 
-## Proposed data flow
-1. A compatible, professionally engineered imaging device acquires calibrated measurements.
-2. A device adapter transfers raw scan data and calibration metadata to the Android app or a trusted reconstruction service.
-3. Reconstruction produces a volume or multi-view representation.
-4. Computer vision segments dice, estimates each die pose, and evaluates the face normal and pip pattern.
-5. A result is returned with per-die number, confidence, evidence overlay, and quality flags.
-6. The app shows an inconclusive state when data cannot establish the top face.
+## Package Structure
+```
+com.hiddenvision.ai
+├── HiddenVisionApp.kt              # @HiltAndroidApp entry point
+├── MainActivity.kt                 # Theme binding + Navigation Compose host
+├── core/
+│   ├── model/DomainModels.kt       # CapabilityState, ScanRecord, DiceResult, Scene3DData, etc.
+│   └── theme/                      # Deep Navy / Ice themes & reusable GlassCard/Banner components
+├── cv/
+│   ├── FrameTypes.kt               # Pure-Kotlin RgbFrame / GrayImage + BitmapFrameAdapter
+│   ├── ImagePreprocessor.kt        # Scaling, grayscale, 3x3 smoothing, percentile contrast, Sobel edges
+│   ├── ImageQualityAnalyzer.kt     # Laplacian variance sharpness, exposure, contrast, noise gate
+│   ├── DiceDetectionEngine.kt      # Connected components + DicePipClassifier (light & dark dice)
+│   ├── ObjectDetectionEngine.kt    # Replaceable ObjectDetector interface (ML Kit + HV-RegionSalience)
+│   ├── TransparentObjectAnalyzer.kt# Glare / edge distortion / transparency heuristics
+│   ├── MultiViewReconstructionEngine.kt # Honest single-view / multi-view point cloud builder
+│   ├── ScanResultProcessor.kt      # Orchestrator enforcing quality & closed-box gates
+│   ├── CameraAnalyzer.kt           # Throttled CameraX ImageAnalysis.Analyzer
+│   └── ExternalImagingInterfaces.kt# Isolated future CT/THz ImagingDevice interfaces
+├── data/
+│   ├── local/                      # Room entities, ScanDao, HiddenVisionDatabase, DataStore, ImageStorageManager
+│   └── repository/                 # ScanMappers, ScanRepository, DeviceDiagnosticsProvider
+├── di/AppModule.kt                 # Hilt singleton bindings
+├── threed/                         # OpenGL ES 2.0 Scene3DRenderer + Interactive3DViewport
+└── ui/
+    ├── navigation/Screen.kt        # Typed routes for all 13 screens
+    └── screens/                    # AppViewModel + all 13 Compose screens
+```
 
-## Interfaces to implement
-- ImagingDevice: connection state, capability discovery, start/stop acquisition, progress, and disconnect handling.
-- ScanPayload: immutable scan identifier, sensor type, calibration identifier, timestamps, dimensions, encoding, and integrity checksum.
-- ReconstructionResult: volume or projection references, geometry, coordinate frame, and quality metrics.
-- DiceDetection: object bounds/pose, face candidates, selected top face, confidence, and evidence references.
-
-## Key engineering decisions
-- Keep hardware-specific protocols behind adapters.
-- Do not hardcode a sensor type before feasibility tests select it.
-- Keep scan data encrypted at rest and in transit.
-- Make raw-data retention configurable and explicit.
-- Separate measured evidence from model inference.
-- Never convert low-confidence guesses into definite dice values.
-
-## Validation gates
-- Demonstrate visibility of all dice in the intended container geometry.
-- Demonstrate unambiguous upward-face orientation, not merely detection of dice-shaped objects.
-- Test multiple dice, overlap, container materials, orientations, and repeatability.
-- Establish scan time, safety requirements where applicable, and operating cost before promising an instant result.
+## Privacy & Offline Design
+- Core scanning, preprocessing, dice recognition, and Room persistence work **fully offline**.
+- Captured images are deduplicated via SHA-256 and stored inside app-private internal storage.
+- Reports are exported only when the user explicitly taps Export or Share via `FileProvider`.
+- Users can permanently wipe all local scans, database records, and files from Settings.
