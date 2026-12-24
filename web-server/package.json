@@ -1,0 +1,15 @@
+{
+  "name": "hiddenvision-ai-web",
+  "version": "1.0.0",
+  "description": "HiddenVision AI Companion Web App & REST API for Railway",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
